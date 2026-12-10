@@ -112,6 +112,7 @@ open class ListHabitsBehavior(
     open fun onRenameCategory(category: String) {
         screen.showCategoryInput(category) { newCategory ->
             commandRunner.run(RenameCategoryCommand(habitList, category, newCategory))
+            prefs.renameCategory(category, newCategory)
         }
     }
 

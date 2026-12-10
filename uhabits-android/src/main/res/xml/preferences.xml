@@ -145,6 +145,29 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+            android:key="syncCategory"
+            android:title="@string/sync">
+
+        <Preference
+                android:key="syncFolder"
+                android:title="@string/sync_folder"
+                android:summary="@string/sync_folder_summary"
+                app:iconSpaceReserved="false" />
+
+        <Preference
+                android:key="syncNow"
+                android:title="@string/sync_now"
+                android:summary="@string/sync_never"
+                app:iconSpaceReserved="false" />
+
+        <Preference
+                android:key="syncDisable"
+                android:title="@string/sync_disable"
+                app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
             android:key="pref_key_debug"
             android:title="@string/troubleshooting">
 

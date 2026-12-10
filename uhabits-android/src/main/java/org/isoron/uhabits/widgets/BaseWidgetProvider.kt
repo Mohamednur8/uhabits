@@ -109,6 +109,17 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
     }
 
     protected fun getHabitsFromWidgetId(widgetId: Int): List<Habit> {
+        widgetPrefs.getCategoryFromWidgetId(widgetId)?.let { (category, typeFilter) ->
+            val inCategory = habits.filter { h ->
+                !h.isArchived && h.category == category && when (typeFilter) {
+                    WidgetPreferences.CATEGORY_BOOLEAN_ONLY -> !h.isNumerical
+                    WidgetPreferences.CATEGORY_NUMERICAL_ONLY -> h.isNumerical
+                    else -> true
+                }
+            }.sortedBy { it.position }
+            if (inCategory.isEmpty()) throw HabitNotFoundException()
+            return inCategory
+        }
         val selectedIds = widgetPrefs.getHabitIdsFromWidgetId(widgetId)
         val selectedHabits = ArrayList<Habit>(selectedIds.size)
         for (id in selectedIds) {

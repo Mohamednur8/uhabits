@@ -65,13 +65,23 @@ open class HabitPickerDialog : Activity() {
 
         val habitIds = ArrayList<Long>()
         val habitNames = ArrayList<String>()
+        val categoryCounts = sortedMapOf<String, Int>()
         for (h in habitList) {
             if (h.isArchived) continue
             if (h.isNumerical and shouldHideNumerical()) continue
             if (!h.isNumerical and shouldHideBoolean()) continue
             habitIds.add(h.id!!)
             habitNames.add(h.name)
+            if (h.category.isNotBlank()) {
+                categoryCounts[h.category] = (categoryCounts[h.category] ?: 0) + 1
+            }
         }
+
+        // Categories are listed first. Picking one makes the widget show every habit in it.
+        val categories = categoryCounts.keys.toList()
+        val labels = categories.map { category ->
+            getString(R.string.widget_category_item, category, categoryCounts[category]!!)
+        } + habitNames
 
         if (habitNames.isEmpty()) {
             setContentView(R.layout.widget_empty_activity)
@@ -87,16 +97,34 @@ open class HabitPickerDialog : Activity() {
             adapter = ArrayAdapter(
                 context,
                 android.R.layout.simple_list_item_1,
-                habitNames
+                labels
             )
-            setOnItemClickListener { parent, view, position, id ->
-                confirm(mutableListOf(habitIds[position]))
+            setOnItemClickListener { _, _, position, _ ->
+                if (position < categories.size) {
+                    confirmCategory(categories[position])
+                } else {
+                    confirm(mutableListOf(habitIds[position - categories.size]))
+                }
             }
         }
     }
 
+    private fun confirmCategory(category: String) {
+        val typeFilter = when {
+            shouldHideNumerical() -> WidgetPreferences.CATEGORY_BOOLEAN_ONLY
+            shouldHideBoolean() -> WidgetPreferences.CATEGORY_NUMERICAL_ONLY
+            else -> WidgetPreferences.CATEGORY_ALL_TYPES
+        }
+        widgetPreferences.addCategoryWidget(widgetId, category, typeFilter)
+        finishConfiguration()
+    }
+
     fun confirm(selectedIds: List<Long>) {
         widgetPreferences.addWidget(widgetId, selectedIds.toLongArray())
+        finishConfiguration()
+    }
+
+    private fun finishConfiguration() {
         widgetUpdater.updateWidgets()
         setResult(
             RESULT_OK,

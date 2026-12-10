@@ -31,6 +31,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -49,6 +50,8 @@ import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.NotificationTray
 import org.isoron.uhabits.notifications.AndroidNotificationTray.Companion.createAndroidNotificationChannel
 import org.isoron.uhabits.notifications.RingtoneManager
+import org.isoron.uhabits.sync.FolderSync
+import org.isoron.uhabits.sync.SyncTask
 import org.isoron.uhabits.utils.StyledResources
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.startActivitySafely
@@ -78,8 +81,55 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
                 updatePublicBackupFolderSummary()
                 return
             }
+            SYNC_FOLDER_REQUEST_CODE -> {
+                val uri = data?.data ?: return
+                val flags =
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                requireContext().contentResolver.takePersistableUriPermission(uri, flags)
+                sharedPrefs?.edit()?.putString(FolderSync.KEY_FOLDER, uri.toString())?.apply()
+                updateSyncSummaries()
+                runSync()
+                return
+            }
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun runSync() {
+        val appContext = requireContext().applicationContext as? HabitsApplication ?: return
+        appContext.component.taskRunner.execute(
+            SyncTask(appContext) { outcome ->
+                val message = when (outcome.result) {
+                    FolderSync.Result.SUCCESS -> R.string.sync_success
+                    FolderSync.Result.FAILED -> R.string.sync_failed
+                    FolderSync.Result.FOLDER_UNAVAILABLE -> R.string.sync_folder_unavailable
+                    FolderSync.Result.NOT_CONFIGURED -> R.string.sync_not_configured
+                }
+                Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+                if (isAdded) updateSyncSummaries()
+            }
+        )
+    }
+
+    private fun updateSyncSummaries() {
+        val uriString = sharedPrefs?.getString(FolderSync.KEY_FOLDER, null)
+        val folderPref = findPreference(FolderSync.KEY_FOLDER)
+        folderPref.summary = if (uriString == null) {
+            getString(R.string.sync_folder_summary)
+        } else {
+            fullPathFor(Uri.parse(uriString)) ?: uriString
+        }
+        val lastSync = sharedPrefs?.getLong(FolderSync.KEY_LAST_SYNC, 0L) ?: 0L
+        findPreference("syncNow").summary = if (lastSync == 0L) {
+            getString(R.string.sync_never)
+        } else {
+            getString(
+                R.string.sync_last_time,
+                android.text.format.DateUtils.getRelativeTimeSpanString(lastSync).toString()
+            )
+        }
+        findPreference("syncDisable").isVisible = uriString != null
+        findPreference("syncNow").isVisible = uriString != null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,6 +201,26 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
                 startActivityForResult(intent, PUBLIC_BACKUP_REQUEST_CODE)
                 return true
             }
+            FolderSync.KEY_FOLDER -> {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                intent.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
+                startActivityForResult(intent, SYNC_FOLDER_REQUEST_CODE)
+                return true
+            }
+            "syncNow" -> {
+                runSync()
+                return true
+            }
+            "syncDisable" -> {
+                sharedPrefs?.edit()?.remove(FolderSync.KEY_FOLDER)?.apply()
+                Toast.makeText(requireContext(), R.string.sync_disabled, Toast.LENGTH_LONG).show()
+                updateSyncSummaries()
+                return true
+            }
         }
         return super.onPreferenceTreeClick(preference)
     }
@@ -166,6 +236,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         updateWeekdayPreference()
         updatePublicBackupFolderSummary()
+        updateSyncSummaries()
 
         findPreference("reminderSound").isVisible = false
     }
@@ -264,5 +335,6 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
     companion object {
         private const val RINGTONE_REQUEST_CODE = 1
         private const val PUBLIC_BACKUP_REQUEST_CODE = 2
+        private const val SYNC_FOLDER_REQUEST_CODE = 3
     }
 }

@@ -240,4 +240,22 @@
     <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Requires app restart.</string>
     <string name="pref_animations_title">Disable animations</string>
     <string name="pref_animations_description">Disable confetti animation after adding a checkmark.</string>
+    <string name="sync">Sync between devices</string>
+    <string name="sync_folder">Sync folder</string>
+    <string name="sync_folder_summary">Pick a folder that another app (such as Google Drive or Syncthing) keeps in sync between your devices. No account needed.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_never">Not synced yet</string>
+    <string name="sync_last_time">Last synced: %s</string>
+    <string name="sync_disable">Stop syncing</string>
+    <string name="sync_success">Sync complete</string>
+    <string name="sync_failed">Sync failed</string>
+    <string name="sync_folder_unavailable">Sync folder is not accessible. Please select it again.</string>
+    <string name="sync_not_configured">Select a sync folder first</string>
+    <string name="sync_disabled">Sync stopped. Files already in the folder were not deleted.</string>
+    <string name="filter_by_category">Filter by category</string>
+    <string name="all_categories">All categories</string>
+    <string name="uncategorized">Uncategorized</string>
+    <string name="category_stats">%1$d%% · last 7 days</string>
+    <string name="category_collapsed_count">%1$d hidden</string>
+    <string name="widget_category_item">📁 %1$s (%2$d)</string>
 </resources>

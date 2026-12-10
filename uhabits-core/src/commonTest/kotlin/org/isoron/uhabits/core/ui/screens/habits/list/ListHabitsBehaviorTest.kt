@@ -168,6 +168,7 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         behavior.onRenameCategory("Old")
         callback!!.invoke("New")
         assertEquals("New", habit1.category)
+        verify { prefs.renameCategory("Old", "New") }
     }
 
     @Test

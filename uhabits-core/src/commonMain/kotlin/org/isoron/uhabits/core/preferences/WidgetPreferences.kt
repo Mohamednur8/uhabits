@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.AppScope
 open class WidgetPreferences(private val storage: Preferences.Storage) {
     open fun addWidget(widgetId: Int, habitIds: LongArray) {
         storage.putLongArray(getHabitIdKey(widgetId), habitIds)
+        storage.remove(getCategoryKey(widgetId))
     }
 
     open fun getHabitIdsFromWidgetId(widgetId: Int): LongArray {
@@ -46,6 +47,7 @@ open class WidgetPreferences(private val storage: Preferences.Storage) {
     open fun removeWidget(id: Int) {
         val habitIdKey = getHabitIdKey(id)
         storage.remove(habitIdKey)
+        storage.remove(getCategoryKey(id))
     }
 
     open fun getSnoozeTime(id: Long): Long {
@@ -54,6 +56,30 @@ open class WidgetPreferences(private val storage: Preferences.Storage) {
 
     private fun getHabitIdKey(id: Int): String {
         return format("widget-%06d-habit", id)
+    }
+
+    /**
+     * Configures the widget to show every active habit in [category]. Unlike [addWidget], the
+     * habits are resolved each time the widget is drawn, so habits added to the category later
+     * also appear. [typeFilter] is one of the CATEGORY_* constants.
+     */
+    open fun addCategoryWidget(widgetId: Int, category: String, typeFilter: Int) {
+        storage.putLongArray(getHabitIdKey(widgetId), longArrayOf())
+        storage.putString(getCategoryKey(widgetId), "$typeFilter:$category")
+    }
+
+    /** Returns the category shown by the widget and its type filter, or null if none. */
+    open fun getCategoryFromWidgetId(widgetId: Int): Pair<String, Int>? {
+        val value = storage.getString(getCategoryKey(widgetId), "")
+        if (value.isEmpty()) return null
+        val separator = value.indexOf(':')
+        if (separator < 0) return null
+        val typeFilter = value.substring(0, separator).toIntOrNull() ?: return null
+        return value.substring(separator + 1) to typeFilter
+    }
+
+    private fun getCategoryKey(id: Int): String {
+        return format("widget-%06d-category", id)
     }
 
     private fun getSnoozeKey(id: Long): String {
@@ -66,5 +92,11 @@ open class WidgetPreferences(private val storage: Preferences.Storage) {
 
     open fun setSnoozeTime(id: Long, time: Long) {
         storage.putLong(getSnoozeKey(id), time)
+    }
+
+    companion object {
+        const val CATEGORY_ALL_TYPES = 0
+        const val CATEGORY_BOOLEAN_ONLY = 1
+        const val CATEGORY_NUMERICAL_ONLY = 2
     }
 }

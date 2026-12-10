@@ -23,6 +23,7 @@ import android.content.Context
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import me.tatarka.inject.annotations.Inject
@@ -41,6 +42,7 @@ class ListHabitsMenu(
     @ActivityContext context: Context,
     private val preferences: Preferences,
     private val themeSwitcher: ThemeSwitcher,
+    private val habitList: HabitList,
     val behavior: ListHabitsMenuBehavior
 ) {
     val activity = context as AppCompatActivity
@@ -63,6 +65,9 @@ class ListHabitsMenu(
         nightModeItem.isChecked = themeSwitcher.isNightMode
         hideArchivedItem.isChecked = !preferences.showArchived
         hideCompletedItem.isChecked = !preferences.showCompleted
+        val filterCategoryItem = menu.findItem(R.id.actionFilterCategory)
+        filterCategoryItem.isVisible = habitList.any { it.category.isNotBlank() }
+        filterCategoryItem.isChecked = behavior.categoryFilter.isNotEmpty()
         if (preferences.areQuestionMarksEnabled || preferences.isSkipEnabled) {
             hideCompletedItem.title = activity.resources.getString(R.string.hide_entered)
         } else {
@@ -155,6 +160,11 @@ class ListHabitsMenu(
                 return true
             }
 
+            R.id.actionFilterCategory -> {
+                showCategoryFilterDialog()
+                return true
+            }
+
             R.id.actionSortColor -> {
                 behavior.onSortByColor()
                 return true
@@ -188,5 +198,37 @@ class ListHabitsMenu(
 
             else -> return false
         }
+    }
+
+    private fun showCategoryFilterDialog() {
+        val categories = habitList.map { it.category }.distinct().sortedWith(
+            compareBy<String> { it.isNotEmpty() }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }
+        )
+        if (categories.isEmpty()) return
+        val current = behavior.categoryFilter
+        val labels = categories.map {
+            it.ifEmpty { activity.getString(R.string.uncategorized) }
+        }.toTypedArray()
+        val checked = BooleanArray(categories.size) { i ->
+            current.isEmpty() || categories[i] in current
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.filter_by_category)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setNeutralButton(R.string.all_categories) { _, _ ->
+                behavior.onCategoryFilterChanged(emptySet())
+                activity.invalidateOptionsMenu()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val selected = categories.filterIndexed { i, _ -> checked[i] }.toSet()
+                // Selecting everything (or nothing) means no filter.
+                val filter = if (selected.size == categories.size) emptySet() else selected
+                behavior.onCategoryFilterChanged(filter)
+                activity.invalidateOptionsMenu()
+            }
+            .show()
     }
 }

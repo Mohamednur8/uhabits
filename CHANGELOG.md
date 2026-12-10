@@ -5,6 +5,10 @@
 ### Added
 
 - Allow user to organize habits into categories (@iSoron)
+- Filter the habits list by category, and collapse categories by tapping their header
+- Show how often each category was on track during the last 7 days
+- Allow widgets to show every habit in a category
+- Sync habits between devices through a user-selected folder, without an account
 - Add habit search that filters by name, question and notes (@I-Dont-Remember, #2338)
 - Add archive and unarchive actions on the habit statistics page (@KyleSCraig, #2194)
 - Add option to select a public folder for automatic backups via SAF (@MihanEntalpo, #2209)

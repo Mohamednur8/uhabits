@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.core.ui.screens.habits.list
 
+import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitList.Order
@@ -32,7 +33,9 @@ data class ListHabitsState(
     val secondaryOrder: Order,
     val isSortable: Boolean,
     val checkmarkCount: Int,
-    val theme: Theme
+    val theme: Theme,
+    /** Summary of each non-blank category, keyed by category name. */
+    val categoryStats: Map<String, CategoryStats> = emptyMap()
 )
 
 object ListHabitsPresenter {
@@ -78,8 +81,49 @@ object ListHabitsPresenter {
             secondaryOrder = secondaryOrder,
             isSortable = primaryOrder == Order.BY_POSITION,
             checkmarkCount = checkmarkCount,
-            theme = theme
+            theme = theme,
+            categoryStats = computeCategoryStats(allHabits, today)
         )
+    }
+
+    /**
+     * For each category, computes how often its active (non-archived) habits were on track
+     * during the last [CategoryStats.DAYS] days, today included. A day is on track when the
+     * habit's computed entry for that day is completed (which already accounts for skips and
+     * for non-daily frequencies). Stats ignore the list filter, so hiding completed habits does
+     * not change them.
+     */
+    fun computeCategoryStats(allHabits: HabitList, today: LocalDate): Map<String, CategoryStats> {
+        val from = today.minus(CategoryStats.DAYS - 1)
+        val completed = HashMap<String, Int>()
+        val habitCount = HashMap<String, Int>()
+        for (habit in allHabits) {
+            if (habit.isArchived || habit.category.isBlank()) continue
+            val done = habit.computedEntries.getByInterval(from, today).count { it.completed }
+            completed[habit.category] = (completed[habit.category] ?: 0) + done
+            habitCount[habit.category] = (habitCount[habit.category] ?: 0) + 1
+        }
+        return habitCount.mapValues { (category, count) ->
+            CategoryStats(
+                habitCount = count,
+                completedDays = completed[category] ?: 0,
+                totalDays = count * CategoryStats.DAYS
+            )
+        }
+    }
+}
+
+data class CategoryStats(
+    val habitCount: Int,
+    val completedDays: Int,
+    val totalDays: Int
+) {
+    /** Percentage (0 to 100) of habit-days on track. */
+    val percent: Int
+        get() = if (totalDays == 0) 0 else (completedDays * 100 + totalDays / 2) / totalDays
+
+    companion object {
+        const val DAYS = 7
     }
 }
 

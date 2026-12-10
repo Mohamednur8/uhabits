@@ -152,10 +152,31 @@ class ListHabitsPresenterTest : BaseUnitTest() {
             secondaryOrder = Order.BY_NAME_ASC,
             isSortable = false,
             checkmarkCount = checkmarkCount,
-            theme = theme
+            theme = theme,
+            categoryStats = mapOf(
+                "Books" to CategoryStats(habitCount = 1, completedDays = 0, totalDays = 7),
+                "Mind" to CategoryStats(habitCount = 1, completedDays = 0, totalDays = 7)
+            )
         )
 
         assertEquals(expected, state)
+    }
+
+    @Test
+    fun testCategoryStats() {
+        addHabit("Run", PaletteColor(1), position = 0, category = "Health", completedOffsets = intArrayOf(0, 1, 2))
+        addHabit("Sleep", PaletteColor(1), position = 1, category = "Health", completedOffsets = intArrayOf(0, 8))
+        addHabit("Old", PaletteColor(1), position = 2, category = "Health", archived = true, completedOffsets = intArrayOf(0))
+        addHabit("Read", PaletteColor(1), position = 3, category = "Mind", completedOffsets = intArrayOf(0, 1, 2, 3, 4, 5, 6))
+        addHabit("Misc", PaletteColor(1), position = 4, completedOffsets = intArrayOf(0))
+
+        val stats = ListHabitsPresenter.computeCategoryStats(habitList, getToday())
+
+        // Archived and uncategorized habits are excluded; day 8 is outside the window.
+        assertEquals(CategoryStats(habitCount = 2, completedDays = 4, totalDays = 14), stats["Health"])
+        assertEquals(29, stats["Health"]!!.percent)
+        assertEquals(100, stats["Mind"]!!.percent)
+        assertEquals(setOf("Health", "Mind"), stats.keys)
     }
 
     private fun addHabit(

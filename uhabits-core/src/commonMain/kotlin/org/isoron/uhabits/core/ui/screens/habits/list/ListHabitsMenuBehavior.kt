@@ -33,6 +33,8 @@ class ListHabitsMenuBehavior(
 ) {
     private var showCompleted: Boolean
     private var showArchived: Boolean
+    var categoryFilter: Set<String>
+        private set
     var searchQuery: String = ""
         private set
 
@@ -60,6 +62,12 @@ class ListHabitsMenuBehavior(
     fun onToggleShowArchived() {
         showArchived = !showArchived
         preferences.showArchived = showArchived
+        updateAdapterFilter()
+    }
+
+    fun onCategoryFilterChanged(categories: Set<String>) {
+        categoryFilter = categories
+        preferences.categoryFilter = categories
         updateAdapterFilter()
     }
 
@@ -108,6 +116,7 @@ class ListHabitsMenuBehavior(
     }
 
     fun onPreferencesChanged() {
+        categoryFilter = preferences.categoryFilter
         updateAdapterFilter()
     }
 
@@ -117,7 +126,8 @@ class ListHabitsMenuBehavior(
                 HabitMatcher(
                     isArchivedAllowed = showArchived,
                     isEnteredAllowed = showCompleted,
-                    searchQuery = searchQuery
+                    searchQuery = searchQuery,
+                    categories = categoryFilter.ifEmpty { null }
                 )
             )
         } else {
@@ -125,7 +135,8 @@ class ListHabitsMenuBehavior(
                 HabitMatcher(
                     isArchivedAllowed = showArchived,
                     isCompletedAllowed = showCompleted,
-                    searchQuery = searchQuery
+                    searchQuery = searchQuery,
+                    categories = categoryFilter.ifEmpty { null }
                 )
             )
         }
@@ -150,6 +161,7 @@ class ListHabitsMenuBehavior(
     init {
         showCompleted = preferences.showCompleted
         showArchived = preferences.showArchived
+        categoryFilter = preferences.categoryFilter
         updateAdapterFilter()
     }
 }

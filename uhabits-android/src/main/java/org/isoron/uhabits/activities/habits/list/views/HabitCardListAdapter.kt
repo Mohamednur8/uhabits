@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryStats
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsSelectionMenuBehavior
@@ -71,6 +72,7 @@ class HabitCardListAdapter(
     private var rows: MutableList<Row> = mutableListOf()
     private val categoryIds = HashMap<String, Long>()
     private var nextCategoryId = CATEGORY_ID_BASE
+    private val collapsed: MutableSet<String> = preferences.collapsedCategories.toMutableSet()
 
     companion object {
         const val VIEW_TYPE_HABIT = 0
@@ -110,17 +112,38 @@ class HabitCardListAdapter(
 
     private fun buildRows(habits: List<HabitCardState>): List<Row> {
         if (habits.isEmpty()) return emptyList()
+        val stats = state?.categoryStats.orEmpty()
+        val hiddenCounts = habits
+            .filter { it.category.isNotBlank() && it.category in collapsed }
+            .groupingBy { it.category }
+            .eachCount()
         val built = mutableListOf<Row>()
         var lastHeader: String? = null
         habits.forEach { card ->
             val cat = card.category
             if (cat.isNotBlank() && cat != lastHeader) {
-                built.add(Row.Category(categoryIdFor(cat), cat))
+                built.add(
+                    Row.Category(
+                        id = categoryIdFor(cat),
+                        title = cat,
+                        collapsed = cat in collapsed,
+                        hiddenCount = hiddenCounts[cat] ?: 0,
+                        stats = stats[cat]
+                    )
+                )
                 lastHeader = cat
             }
-            built.add(Row.Habit(card))
+            if (cat.isBlank() || cat !in collapsed) built.add(Row.Habit(card))
         }
         return built
+    }
+
+    /** Collapses the category if it is expanded, and vice versa. */
+    fun toggleCategory(category: String) {
+        if (!collapsed.remove(category)) collapsed.add(category)
+        preferences.collapsedCategories = collapsed.toSet()
+        rows = buildRows(items).toMutableList()
+        notifyDataSetChanged()
     }
 
     private fun categoryIdFor(category: String): Long {
@@ -201,7 +224,9 @@ class HabitCardListAdapter(
             }
             is Row.Category -> {
                 val categoryView = (holder as CategoryViewHolder).itemView as CategoryView
-                categoryView.setState(CategoryViewState(row.title))
+                categoryView.setState(
+                    CategoryViewState(row.title, row.collapsed, row.hiddenCount, row.stats)
+                )
                 listView!!.bindCategoryView(holder as CategoryViewHolder)
             }
         }
@@ -329,6 +354,10 @@ class HabitCardListAdapter(
                 break
             }
         }
+        // Dropping a habit under a collapsed header expands it, so the habit stays visible.
+        if (collapsed.remove(targetCategory)) {
+            preferences.collapsedCategories = collapsed.toSet()
+        }
         val above = rows.getOrNull(k - 1)
         val below = rows.getOrNull(k + 1)
         return when {
@@ -347,7 +376,13 @@ class HabitCardListAdapter(
 
 sealed class Row {
     data class Habit(val card: HabitCardState) : Row()
-    data class Category(val id: Long, val title: String) : Row()
+    data class Category(
+        val id: Long,
+        val title: String,
+        val collapsed: Boolean = false,
+        val hiddenCount: Int = 0,
+        val stats: CategoryStats? = null
+    ) : Row()
 }
 
 data class ReorderDragResult(

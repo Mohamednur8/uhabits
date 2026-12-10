@@ -43,6 +43,7 @@ import org.isoron.uhabits.database.AutoBackup
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
+import org.isoron.uhabits.sync.SyncTask
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.dismissCurrentDialog
 import org.isoron.uhabits.utils.restartWithFade
@@ -70,6 +71,11 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         }
 
     private lateinit var menu: ListHabitsMenu
+
+    override fun onCategoryFilterChanged() {
+        invalidateOptionsMenu()
+        menu.behavior.onPreferencesChanged()
+    }
 
     override fun onQuestionMarksChanged() {
         invalidateOptionsMenu()
@@ -102,6 +108,8 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
 
     override fun onPause() {
         midnightTimer.onPause()
+        // Publish local changes to the sync folder, if one is configured.
+        taskRunner.execute(SyncTask(this))
         screen.onDetached()
         dismissCurrentDialog()
         super.onPause()
@@ -143,6 +151,10 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         if (prefs.theme == THEME_DARK && prefs.isPureBlackEnabled != pureBlack) {
             restartWithFade(ListHabitsActivity::class.java)
         }
+        // Pull changes made on other devices, if a sync folder is configured.
+        taskRunner.execute(SyncTask(this) { outcome ->
+            if (outcome.hasChanges) screen.refresh()
+        })
         parseIntents()
         super.onResume()
     }

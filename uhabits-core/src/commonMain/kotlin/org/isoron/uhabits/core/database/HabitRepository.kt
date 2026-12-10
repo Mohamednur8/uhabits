@@ -69,6 +69,26 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement("DELETE FROM Habits WHERE id = ?")
     }
 
+    private val findByIdStmt by lazy {
+        db.prepareStatement(
+            """SELECT id, name, description, question, freq_num, freq_den, color,
+               position, reminder_hour, reminder_min, reminder_days, highlight,
+               archived, type, target_value, target_type, unit, uuid, category
+               FROM Habits WHERE id = ?"""
+        )
+    }
+
+    private val touchStmt by lazy {
+        db.prepareStatement("UPDATE Habits SET modified_at = ? WHERE id = ?")
+    }
+
+    private val tombstoneStmt by lazy {
+        db.prepareStatement(
+            """INSERT OR REPLACE INTO DeletedHabits(uuid, deleted_at)
+               SELECT uuid, ? FROM Habits WHERE id = ? AND uuid IS NOT NULL"""
+        )
+    }
+
     fun findAll(): List<HabitData> {
         findAllStmt.reset()
         val results = mutableListOf<HabitData>()
@@ -84,22 +104,56 @@ class HabitRepository(private val db: Database) {
             insertWithIdStmt.bindLong(1, data.id!!)
             bindForInsert(insertWithIdStmt, data, offset = 1)
             insertWithIdStmt.step()
+            touch(data.id!!)
             return data.id!!
         }
         insertStmt.reset()
         bindForInsert(insertStmt, data)
         insertStmt.step()
-        return db.queryLong("SELECT last_insert_rowid()")
+        val id = db.queryLong("SELECT last_insert_rowid()")
+        touch(id)
+        return id
     }
 
+    /**
+     * Updates the habit. The `modified_at` timestamp is bumped only when a synced field
+     * changes; the position is a per-device layout detail and does not count as a change.
+     */
     fun update(data: HabitData) {
+        val previous = findById(data.id!!)
         updateStmt.reset()
         bindForInsert(updateStmt, data)
         updateStmt.bindLong(19, data.id!!)
         updateStmt.step()
+        if (previous == null || previous.copy(position = data.position) != data) {
+            touch(data.id!!)
+        }
     }
 
-    fun delete(id: Long) {
+    fun findById(id: Long): HabitData? {
+        findByIdStmt.reset()
+        findByIdStmt.bindLong(1, id)
+        if (findByIdStmt.step() != StepResult.ROW) return null
+        return readRow(findByIdStmt)
+    }
+
+    /** Sets the habit's `modified_at` timestamp (defaults to now). */
+    fun touch(id: Long, timestamp: Long = SyncClock.now()) {
+        touchStmt.reset()
+        touchStmt.bindLong(1, timestamp)
+        touchStmt.bindLong(2, id)
+        touchStmt.step()
+    }
+
+    /**
+     * Deletes the habit, leaving a tombstone in `DeletedHabits` so that the deletion
+     * reaches other devices when syncing.
+     */
+    fun delete(id: Long, deletedAt: Long = SyncClock.now()) {
+        tombstoneStmt.reset()
+        tombstoneStmt.bindLong(1, deletedAt)
+        tombstoneStmt.bindLong(2, id)
+        tombstoneStmt.step()
         deleteStmt.reset()
         deleteStmt.bindLong(1, id)
         deleteStmt.step()

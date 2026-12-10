@@ -102,6 +102,37 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_show_completed", showCompleted)
         }
 
+    /**
+     * Categories shown in the habits list. Empty means all categories are shown. The
+     * uncategorized group is represented by the empty string.
+     */
+    open var categoryFilter: Set<String>
+        get() = decodeStringSet(storage.getString("pref_category_filter", ""))
+        set(value) {
+            storage.putString("pref_category_filter", encodeStringSet(value))
+            for (l in listeners) l.onCategoryFilterChanged()
+        }
+
+    /** Categories whose habits are hidden behind a collapsed header in the habits list. */
+    open var collapsedCategories: Set<String>
+        get() = decodeStringSet(storage.getString("pref_collapsed_categories", ""))
+        set(value) {
+            storage.putString("pref_collapsed_categories", encodeStringSet(value))
+        }
+
+    /**
+     * Keeps the category filter and the collapsed categories in step with a renamed category.
+     * Renaming to the empty string moves the habits to the uncategorized group.
+     */
+    open fun renameCategory(oldName: String, newName: String) {
+        val filter = categoryFilter
+        if (oldName in filter) categoryFilter = filter - oldName + newName
+        val collapsed = collapsedCategories
+        if (oldName in collapsed) {
+            collapsedCategories = if (newName.isBlank()) collapsed - oldName else collapsed - oldName + newName
+        }
+    }
+
     open var theme: Int
         get() = storage.getInt("pref_theme", ThemeSwitcher.THEME_AUTOMATIC)
         set(theme) {
@@ -250,6 +281,7 @@ open class Preferences(private val storage: Storage) {
         fun onCheckmarkSequenceChanged() {}
         fun onNotificationsChanged() {}
         fun onQuestionMarksChanged() {}
+        fun onCategoryFilterChanged() {}
     }
 
     interface Storage {
@@ -285,3 +317,12 @@ open class Preferences(private val storage: Storage) {
         storage.onAttached(this)
     }
 }
+
+private const val SET_SEPARATOR = '\u001F'
+
+/** Encodes a set of arbitrary strings (including the empty string) into a single string. */
+internal fun encodeStringSet(values: Set<String>): String =
+    values.sorted().joinToString("") { "$SET_SEPARATOR${it.replace(SET_SEPARATOR, ' ')}" }
+
+internal fun decodeStringSet(encoded: String): Set<String> =
+    if (encoded.isEmpty()) emptySet() else encoded.split(SET_SEPARATOR).drop(1).toSet()

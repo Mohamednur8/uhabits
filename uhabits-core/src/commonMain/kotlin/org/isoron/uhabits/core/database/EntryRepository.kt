@@ -10,7 +10,8 @@ data class EntryData(
     var habitId: Long? = null,
     var timestamp: Long = 0,
     var value: Int = 0,
-    var notes: String = ""
+    var notes: String = "",
+    var modifiedAt: Long = 0
 )
 
 class EntryRepository(private val db: Database) {
@@ -22,7 +23,7 @@ class EntryRepository(private val db: Database) {
 
     private val insertStmt by lazy {
         db.prepareStatement(
-            "INSERT INTO Repetitions(habit, timestamp, value, notes) VALUES (?, ?, ?, ?)"
+            "INSERT INTO Repetitions(habit, timestamp, value, notes, modified_at) VALUES (?, ?, ?, ?, ?)"
         )
     }
 
@@ -58,6 +59,7 @@ class EntryRepository(private val db: Database) {
         insertStmt.bindLong(2, data.timestamp)
         insertStmt.bindInt(3, data.value)
         insertStmt.bindText(4, data.notes)
+        insertStmt.bindLong(5, if (data.modifiedAt > 0) data.modifiedAt else SyncClock.now())
         insertStmt.step()
         return db.queryLong("SELECT last_insert_rowid()")
     }

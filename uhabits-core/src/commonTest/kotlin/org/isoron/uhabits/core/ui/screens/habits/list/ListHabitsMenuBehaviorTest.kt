@@ -54,6 +54,7 @@ class ListHabitsMenuBehaviorTest : BaseUnitTest() {
     @BeforeTest
     override fun setUp() {
         super.setUp()
+        every { prefs.categoryFilter } returns emptySet()
         every { adapter.setFilter(any()) } returns Unit
         behavior = ListHabitsMenuBehavior(screen, adapter, prefs, themeSwitcher)
         resetCalls(adapter)
@@ -192,5 +193,20 @@ class ListHabitsMenuBehaviorTest : BaseUnitTest() {
         verify { adapter.setFilter(any()) }
         verify { screen.refresh() }
         assertEquals("yoga", capturedMatcher?.searchQuery)
+    }
+
+    @Test
+    fun testOnCategoryFilterChanged() {
+        every { adapter.setFilter(any()) } calls { args ->
+            capturedMatcher = args.arg<HabitMatcher>(0)
+            Unit
+        }
+        behavior.onCategoryFilterChanged(setOf("Health", ""))
+        verify { prefs.categoryFilter = setOf("Health", "") }
+        verify { screen.refresh() }
+        assertEquals(setOf("Health", ""), capturedMatcher?.categories)
+
+        behavior.onCategoryFilterChanged(emptySet())
+        assertEquals(null, capturedMatcher?.categories)
     }
 }
